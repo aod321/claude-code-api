@@ -100,7 +100,7 @@ class ClaudeProcess:
                 cwd=src_dir,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
-                stdin=asyncio.subprocess.PIPE,
+                stdin=asyncio.subprocess.DEVNULL,
             )
 
             self.is_running = True
@@ -251,14 +251,19 @@ class ClaudeProcess:
 
     async def send_input(self, text: str):
         """Send input to Claude process."""
-        if self.process and self.process.stdin and self.is_running:
-            try:
-                self.process.stdin.write((text + "\n").encode())
-                await self.process.stdin.drain()
-            except Exception as e:
-                logger.error(
-                    "Error sending input", session_id=self.session_id, error=str(e)
-                )
+        if not self.process or not self.process.stdin or not self.is_running:
+            logger.warning(
+                "send_input called but stdin is not available (process uses -p mode)",
+                session_id=self.session_id,
+            )
+            return
+        try:
+            self.process.stdin.write((text + "\n").encode())
+            await self.process.stdin.drain()
+        except Exception as e:
+            logger.error(
+                "Error sending input", session_id=self.session_id, error=str(e)
+            )
 
     async def stop(self):
         """Stop Claude process."""
